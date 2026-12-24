@@ -1,9 +1,9 @@
 import dit
 import numpy as np
 import matplotlib.pyplot as plt
-from .cisynergy import cisynergy
+from .cisynergy import cisynergy, union_ci, synergy_ci
 
-# This script reproduces the graph of Figure 3 and the synergy values of Table 9
+# This script reproduces the graph of Figure 3 and the synergy values S^CI of Table 8 of arXiv:2403.16575v3
 
 pY00 = 0.25
 pY01 = 0.25
@@ -45,7 +45,7 @@ distributions.append(dit.uniform(['000', '011', '101', '110', '022', '033', '123
 
 distributions.append(dit.uniform(['0000', '0101', '1011', '1110'])) #XORDUPLICATE
 
-distributions.append(dit.uniform(['000', '100', '010', '111'])) #ANDDUPLICATE (Note that we removed the last source variable, Y_3, that satisfies Y_3=Y_1)
+distributions.append(dit.uniform(['0000', '0100', '1010', '1111'])) #ANDDUPLICATE (Y_3=Y_1)
 
 distributions.append(dit.uniform(['0000', '0111', '1011', '1100'])) #XORLOSES
 

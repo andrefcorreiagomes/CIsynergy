@@ -1,7 +1,7 @@
 from setuptools import setup
 
 setup(name='cisynergy',
-      version='1',
+      version='2',
       description='conditional independence synergy measure',
       author='Andre Gomes',
       packages=['cisynergy'],
