@@ -2,7 +2,7 @@
 
 The two measures defined in "A Measure of Synergy Based on Union Information" - https://www.mdpi.com/1099-4300/26/3/271
 
-The code follows the corrected definition of $I_\cup^{CI}$ in arXiv:2403.16575v3 (https://arxiv.org/abs/2403.16575), which no longer removes sources that are deterministic functions of other sources. For ANDDUPLICATE, this gives $S^{CI} = 0.130$ instead of the 0.270 of the originally published version.
+The code follows the corrected definition of $I_\cup^{CI}$ in arXiv:2403.16575v3 (https://arxiv.org/abs/2403.16575), which no longer removes sources that are deterministic functions of other sources. For ANDDUPLICATE, this gives $S^{CI} = 0.130$ bits instead of the 0.270 bits of the originally published version.
 
 # Contents
 
