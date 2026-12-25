@@ -2,18 +2,21 @@
 
 Run with
     python -m cisynergy.examples
-(needs matplotlib, e.g. pip install .[examples]).
+(the graph needs matplotlib, e.g. pip install ".[examples]"; table_8 runs without it).
 """
 
 import dit
 import numpy as np
-import matplotlib.pyplot as plt
 
 from .cisynergy import cisynergy
 
 
 def figure_3():
     """S^CI and S^d as functions of r = p(T = 0 | Y = (0, 0)) for the Adapted XOR distribution of Table 7."""
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError:
+        raise ImportError('figure_3 needs matplotlib: pip install matplotlib (or pip install ".[examples]")') from None
     rs = np.linspace(0, 1, 101)
     s_ci = []
     s_d = []
@@ -55,5 +58,5 @@ def table_8():
 
 
 if __name__ == '__main__':
-    figure_3()
     table_8()
+    figure_3()

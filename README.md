@@ -21,16 +21,20 @@ from cisynergy import union_ci, synergy_ci
 # are variables 0, 1, 2 and 3 of the distribution; here Y3 = Y2 and T = Y1 AND Y2.
 dist = dit.Distribution(['0000', '0110', '1000', '1111'], [1/4] * 4)
 
-union_ci(dist, sources=[[0], [1], [2]], target=[3])    # I_cup(Y1, Y2, Y3 -> T) = 0.681
-union_ci(dist, sources=[[0], [1, 2]], target=[3])      # I_cup(Y1, (Y2, Y3) -> T) = 0.681
-synergy_ci(dist, sources=[[0], [1], [2]], target=[3])  # S^CI = 0.130 (Table 8)
+print(union_ci(dist, sources=[[0], [1], [2]], target=[3]))    # I_cup(Y1, Y2, Y3 -> T) = 0.681
+print(union_ci(dist, sources=[[0], [1, 2]], target=[3]))      # I_cup(Y1, (Y2, Y3) -> T) = 0.681
+print(synergy_ci(dist, sources=[[0], [1], [2]], target=[3]))  # S^CI = 0.130 (Table 8)
 
 # The same, with names instead of positions:
 dist.set_rv_names(['Y1', 'Y2', 'Y3', 'T'])
-union_ci(dist, sources=[['Y1'], ['Y2'], ['Y3']], target=['T'])    # 0.681
-union_ci(dist, sources=[['Y1'], ['Y2', 'Y3']], target=['T'])      # 0.681
-synergy_ci(dist, sources=[['Y1'], ['Y2'], ['Y3']], target=['T'])  # 0.130
+print(union_ci(dist, sources=[['Y1'], ['Y2'], ['Y3']], target=['T']))    # 0.681
+print(union_ci(dist, sources=[['Y1'], ['Y2', 'Y3']], target=['T']))      # 0.681
+print(synergy_ci(dist, sources=[['Y1'], ['Y2'], ['Y3']], target=['T']))  # 0.130
 ```
+
+`synergy_ci` follows Equation (7) of the article: the synergy is relative to $I(Y;T)$, where $Y$ is every variable that is not in the target (or the variables given in `all_variables`). dit's `synergy_ci` is relative to $I(A;T)$, where $A$ is the union of the sources; to get dit's value, pass `all_variables` equal to the variables of the sources.
+
+dit also implements this measure, as `PID_CI`, with the full partial information decomposition. Up to version 2.4, dit follows the published definition, which removes sources that are deterministic functions of other sources: for the example above, it gives $I_\cup^{CI}(Y_1, Y_2, Y_3 \rightarrow T) = 0.541$ instead of 0.681.
 
 `examples.py` reproduces the graph of Figure 3 and the synergy values of Table 8 of arXiv:2403.16575v3 (see Installation for how to run it).
 
@@ -50,7 +54,7 @@ pip install .
 ```
 or, to also install matplotlib for the examples,
 ```
-pip install .[examples]
+pip install ".[examples]"
 ```
 To run the examples (the graph of Figure 3 and the values of Table 8), run
 ```

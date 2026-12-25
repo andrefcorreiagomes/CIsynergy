@@ -32,6 +32,11 @@ def _is_variable(v):
 def _positions(distribution, variables):
     """The positions of `variables` in the outcomes of `distribution`; each variable is a position or a name."""
     names = distribution.get_rv_names()
+    try:
+        variables = list(variables)
+    except TypeError:
+        raise TypeError(f'{variables!r} is not a list of variables: give positions (0 for the first variable) or names of the '
+                        'distribution') from None
     positions = []
     for v in variables:
         if not _is_variable(v):
@@ -49,11 +54,16 @@ def _positions(distribution, variables):
 
 def _target_positions(distribution, target):
     """The positions of the target's variables; the target is a single variable or a list of variables."""
-    return _positions(distribution, [target] if _is_variable(target) else target)
+    positions = _positions(distribution, [target] if _is_variable(target) else target)
+    if not positions:
+        raise ValueError('the target must have at least one variable')
+    return positions
 
 
 def _source_positions(distribution, sources):
     """The positions of the variables of each source; `sources` is a list of sources, each a list of variables."""
+    if not _is_variable(sources):
+        sources = list(sources)  # a generator would be used up by the check below
     if _is_variable(sources) or any(_is_variable(source) for source in sources):
         raise TypeError('sources must be a list of sources, each a list of variables, e.g. [[0], [1, 2]] or [[\'Y1\'], [\'Y2\', \'Y3\']]')
     return [_positions(distribution, source) for source in sources]
@@ -64,6 +74,8 @@ def _joint_array(distribution, variables, target):
 
     `variables` and `target` are lists of positions in the outcomes of `distribution`.
     """
+    if distribution.is_log():
+        distribution = distribution.copy(base='linear')  # pmf holds log-probabilities otherwise
     groups = [[v] for v in variables] + [list(target)]
     keys = []
     for outcome, p in zip(distribution.outcomes, distribution.pmf):
@@ -104,15 +116,24 @@ def _partitions(axes, source_axes):
             yield [block] + tail
 
 
-def _product_distribution(joint, partition):
-    """q(t, y_A) = p(t) prod_{B in partition} p(y_B | t), from the joint pmf `joint` (target on the last axis)."""
+def _product_distribution(joint, partition, cache=None):
+    """q(t, y_A) = p(t) prod_{B in partition} p(y_B | t), from the joint pmf `joint` (target on the last axis).
+
+    `cache` is an optional dict, shared between calls on the same `joint`, that keeps p(t) and each p(y_B | t) once computed.
+    """
+    if cache is None:
+        cache = {}
     n = joint.ndim - 1
-    p_t = joint.sum(axis=tuple(range(n)), keepdims=True)
-    safe = np.where(p_t > 0, p_t, 1)
-    q = p_t.copy()
+    if 'p_t' not in cache:
+        p_t = joint.sum(axis=tuple(range(n)), keepdims=True)
+        cache['p_t'] = p_t
+        cache['safe'] = np.where(p_t > 0, p_t, 1)
+    q = cache['p_t'].copy()
     for block in partition:
-        others = tuple(i for i in range(n) if i not in block)
-        q = q * (joint.sum(axis=others, keepdims=True) / safe)
+        if block not in cache:
+            others = tuple(i for i in range(n) if i not in block)
+            cache[block] = joint.sum(axis=others, keepdims=True) / cache['safe']
+        q = q * cache[block]
     return q
 
 
@@ -144,7 +165,8 @@ def union_ci(distribution, sources, target):
     joint = _joint_array(distribution, source_variables, target)
     source_axes = [set(source_variables.index(v) for v in source) for source in source_positions]
     mi_all = _mutual_information(joint)
-    max_iq = max(_mutual_information(_product_distribution(joint, partition))
+    cache = {}  # p(t) and the p(y_B | t), computed once for all the partitions
+    max_iq = max(_mutual_information(_product_distribution(joint, partition, cache))
                  for partition in _partitions(tuple(range(len(source_variables))), source_axes))
     return min(mi_all, max_iq)
 
@@ -168,6 +190,12 @@ def synergy_ci(distribution, sources, target, all_variables=None):
     -------
     synergy : float
         S^{CI}(A_1, ..., A_m -> T).
+
+    Notes
+    -----
+    As in Equation (7) of the article, the synergy is relative to I(Y;T), where Y is, by default, every variable that is not in
+    the target. dit's synergy_ci (dit.pid.measures.ici) is relative to I(A;T), where A is the union of the sources; the two
+    differ when some variable is in no source. To get dit's value, pass all_variables=the variables of the sources.
     """
     target = _target_positions(distribution, target)
     if all_variables is None:
@@ -184,14 +212,26 @@ def synergy_ci(distribution, sources, target, all_variables=None):
 
 
 def cisynergy(distribution, return_union_information=False):
-    r"""This function receives a variable of type dit.Distribution and computes the synergy S = I(Y;T) - I_\cup^{CI}(Y_1, ..., Y_n -> T),
-    where the sources Y_1, ..., Y_n are single variables. On the input distribution, the target T is assumed to be the last variable, and
-    every other variable is a source. If return_union_information is True, this function returns [S, I_\cup^{CI}(Y_1, ..., Y_n -> T)];
-    otherwise, it returns S. For sources with several variables, use synergy_ci and union_ci.
+    r"""Compute the synergy S^{CI} = I(Y;T) - I_\cup^{CI}(Y_1, ..., Y_n -> T), in bits, with the last variable as the target.
+
+    The target T is the last variable of each outcome of the distribution, and every other variable is a single-variable source
+    Y_i. For sources with several variables, use synergy_ci and union_ci.
+
+    Parameters
+    ----------
+    distribution : dit.Distribution
+        The joint distribution of (Y_1, ..., Y_n, T), with at least two variables.
+    return_union_information : bool, optional
+        If True, also return I_\cup^{CI}(Y_1, ..., Y_n -> T).
+
+    Returns
+    -------
+    synergy : float, or list [synergy, union_information]
+        S^{CI}; or [S^{CI}, I_\cup^{CI}(Y_1, ..., Y_n -> T)] if return_union_information is True.
     """
     n = distribution.outcome_length()
     if n < 2:
-        return None
+        raise ValueError('the distribution needs at least two variables: one or more sources and the target (the last variable)')
     sources = [[i] for i in range(n - 1)]
     union_information = union_ci(distribution, sources, [n - 1])
     synergy = _mutual_information(_joint_array(distribution, list(range(n - 1)), [n - 1])) - union_information
